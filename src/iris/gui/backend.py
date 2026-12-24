@@ -90,6 +90,9 @@ _UNPRIVILEGED_TIMEOUT: Final[float] = 8.0
 #: runaway helper must not be able to grow the GUI's memory without bound.
 _MAX_STDERR_BYTES: Final[int] = 8 * 1024
 
+#: How long to keep reading a finished enrollment helper's last output.
+_DRAIN_SECONDS: Final[float] = 2.0
+
 # pkexec's own exit codes, distinct from the child's (pkexec(1) "EXIT STATUS").
 _PKEXEC_DISMISSED: Final[int] = 126   # authentication failed or dialog dismissed
 _PKEXEC_NOT_AUTHORIZED: Final[int] = 127  # not authorized, or command not found
@@ -658,6 +661,7 @@ class EnrollProcess:
 
         self._proc: subprocess.Popen[str] | None = None
         self._argv: list[str] = []
+        self._readers: list[threading.Thread] = []
         self._stderr: list[str] = []
         self._final: dict[str, Any] | None = None
         self._cancelled = threading.Event()
@@ -708,8 +712,12 @@ class EnrollProcess:
             ) from exc
 
         self._last_progress_at = time.monotonic()
-        threading.Thread(target=self._pump_stdout, name="iris-enroll-out", daemon=True).start()
-        threading.Thread(target=self._pump_stderr, name="iris-enroll-err", daemon=True).start()
+        self._readers = [
+            threading.Thread(target=self._pump_stdout, name="iris-enroll-out", daemon=True),
+            threading.Thread(target=self._pump_stderr, name="iris-enroll-err", daemon=True),
+        ]
+        for reader in self._readers:
+            reader.start()
         threading.Thread(target=self._await_exit, name="iris-enroll-wait", daemon=True).start()
         self._stall_source = GLib.timeout_add(1000, self._check_stall)
 
@@ -813,6 +821,12 @@ class EnrollProcess:
         if proc is None:  # pragma: no cover
             return
         returncode = proc.wait()
+        # The verdict is the helper's last line, and it can still be in the pipe
+        # when the process is gone; reporting now would call a success a failure.
+        # Bounded, in case something the helper started keeps the pipe open.
+        deadline = time.monotonic() + _DRAIN_SECONDS
+        for reader in self._readers:
+            reader.join(max(0.0, deadline - time.monotonic()))
         self._finished.set()
         GLib.idle_add(self._emit_finished, returncode)
 

@@ -441,6 +441,27 @@ class EnrollProcessTests(_FakeCli):
         self.assertFalse(proc.running)
         self.assertEqual(GLIB.timeouts, {})  # the stall timer is cleaned up
 
+    def test_verdict_read_after_exit_still_counts(self) -> None:
+        self.write_cli('echo \'{"ok": true, "samples": 15}\'')
+        consume = backend.EnrollProcess._consume_line
+
+        def slowly(proc: Any, line: str) -> None:
+            proc._proc.wait()
+            time.sleep(0.1)
+            consume(proc, line)
+
+        with mock.patch.object(backend.EnrollProcess, "_consume_line", slowly):
+            _proc, _progress, finished = self.enroll()
+        self.assertEqual(finished, [({"ok": True, "samples": 15}, None)])
+
+    def test_pipe_held_open_by_another_process_does_not_hang(self) -> None:
+        self.write_cli('sleep 2 & echo \'{"ok": true, "samples": 15}\'')
+        started = time.monotonic()
+        with mock.patch.object(backend, "_DRAIN_SECONDS", 0.2):
+            _proc, _progress, finished = self.enroll()
+        self.assertEqual(finished, [({"ok": True, "samples": 15}, None)])
+        self.assertLess(time.monotonic() - started, 1.8)
+
     def test_failure_is_described_from_the_final_line(self) -> None:
         self.write_cli('echo \'{"ok": false, "reason": "spoof_suspected", "error": "only 2 samples"}\'; exit 1')
         _proc, _progress, finished = self.enroll()
