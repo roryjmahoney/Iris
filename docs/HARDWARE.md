@@ -50,14 +50,38 @@ When `camera.ir_mode = true`, authentication discards frames below
 `camera.min_frame_brightness`. The preview and diagnostics keep raw frames so
 they can display and measure the complete stream.
 
+## Turn on an IR light that stays dark
+
+Some cameras keep their IR light off until software asks for it, so
+`iris doctor` reports that every frame was dark. In a room without direct
+sunlight, sit in front of the camera and run:
+
+```bash
+sudo iris emitter setup
+```
+
+Iris checks that the picture is dark, asks the camera for infrared light, and
+checks that the picture got brighter. If it did, Iris saves
+`camera.enable_emitter = true` and asks again each time it opens the camera,
+because cameras forget the setting when they lose power. If it did not, Iris
+puts the previous setting back.
+
+```bash
+iris emitter              # show the current state
+sudo iris emitter off     # stop asking, and reset the camera to its default
+```
+
+Iris only uses the Face Authentication control from Microsoft's
+[UVC extensions](https://learn.microsoft.com/windows-hardware/drivers/stream/uvc-extensions-1-5),
+and only the modes the camera says it supports. It never guesses at
+undocumented vendor controls, which can leave a camera misconfigured. If your
+camera has no such control, a tool that does try them, such as
+[linux-enable-ir-emitter](https://github.com/EmixamPP/linux-enable-ir-emitter),
+may help.
+
 ## If your camera is not found or does not work
 
-A common cause is an IR emitter that is off by default: `iris doctor` then
-reports that every frame was dark. On many laptops the emitter has to be
-enabled once with a tool such as
-[linux-enable-ir-emitter](https://github.com/EmixamPP/linux-enable-ir-emitter).
-
-Either way, please send a report. It is how support for new hardware gets
+Please send a report. It is how support for new hardware gets
 added:
 
 ```bash
@@ -67,8 +91,8 @@ iris hardware-report --no-capture    # skip opening the camera
 ```
 
 It lists the machine model, OS and kernel, every video node with its USB
-vendor:product id, driver, formats and frame sizes, and which node Iris would
-use. It then samples that node for three seconds, recording **one brightness
+vendor:product id, driver, formats and frame sizes, the UVC extension units it
+declares, whether its IR light is switched on, and which node Iris would use. It then samples that node for three seconds, recording **one brightness
 number per frame** and no images, to tell whether the emitter strobes, stays
 on, or never fires. It reads no serial numbers, user names or host names.
 Paste the output into a

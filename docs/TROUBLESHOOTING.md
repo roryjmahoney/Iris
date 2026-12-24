@@ -18,7 +18,8 @@ a user who has not enrolled yet.
 
 Run `iris doctor` and inspect its IR-strobe result. Check that the lid is open,
 the camera is uncovered, and another application is not holding the capture
-node. If all sampled frames are below the configured threshold, use the
+node. If the IR light never comes on, try `sudo iris emitter setup`
+([details](HARDWARE.md#turn-on-an-ir-light-that-stays-dark)). If all sampled frames are below the configured threshold, use the
 brightest value reported by `doctor` to choose a lower
 `camera.min_frame_brightness`.
 

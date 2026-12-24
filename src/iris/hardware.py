@@ -9,7 +9,9 @@ acted on.  It gathers:
   formats and the frame sizes each format offers;
 * which node ``camera.device`` (usually ``auto``) resolves to;
 * a few seconds of per-frame *mean brightness* from that node, classified as
-  a strobing, always-on or silent IR emitter.
+  a strobing, always-on or silent IR emitter;
+* the UVC extension units each camera declares, and the state of the standard
+  emitter control if there is one (read, never written).
 
 Privacy is the constraint that shapes it.  The report is meant to be pasted
 into a public issue, so it never captures, keeps or prints an image -- only
@@ -35,6 +37,7 @@ from typing import Any, Final, Mapping
 
 from . import __version__
 from . import camera as cam
+from . import emitter as emitter_mod
 
 #: World-readable DMI files only.  Serial numbers and UUIDs are root-only on
 #: Linux, and are left out on purpose even when running as root.
@@ -192,6 +195,12 @@ def describe_nodes() -> list[dict[str, Any]]:
             },
         }
         node.update(usb_ids(os.path.basename(path)))
+        node["extension_units"] = [
+            {"unit": u.unit, "guid": str(u.guid), "controls": f"0x{u.controls:x}"}
+            for u in emitter_mod.extension_units(path)
+        ] if not entry.get("is_metadata") else []
+        if entry.get("is_ir"):
+            node["emitter_control"] = emitter_state(path)
         nodes.append(node)
     return nodes
 
@@ -199,6 +208,15 @@ def describe_nodes() -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------
 # emitter sample
 # --------------------------------------------------------------------------
+
+def emitter_state(path: str) -> str:
+    """The standard emitter control in one phrase: ``on``, ``off`` or why not."""
+    try:
+        with emitter_mod.EmitterControl(path) as control:
+            return "on" if control.is_enabled() else "off"
+    except emitter_mod.EmitterError as exc:
+        return f"unavailable: {exc}"
+
 
 def classify_brightness(means: list[float], threshold: float) -> str:
     """``strobing``, ``always-on``, ``not-firing`` or ``no-frames``."""
@@ -231,6 +249,7 @@ def sample_emitter(cfg: Mapping[str, Any], device: str, seconds: float) -> dict[
             int(camera_cfg.get("height", 360)),
             min_brightness=threshold,
             ir_mode=bool(camera_cfg.get("ir_mode", True)),
+            enable_emitter=bool(camera_cfg.get("enable_emitter", False)),
         ) as camera:
             for frame in camera.raw_frames(seconds):
                 if not shape:
@@ -315,10 +334,18 @@ def verdict(report: Mapping[str, Any]) -> list[str]:
     elif emitter == "always-on":
         notes.append("The IR emitter stays on for every frame. This works; the brightness filter just has nothing to drop.")
     elif emitter == "not-firing":
-        notes.append(
-            "Every frame was dark: the IR emitter never turned on. Many laptops need "
-            "it enabled first, e.g. with linux-enable-ir-emitter."
-        )
+        node = next((n for n in nodes if n.get("path") == sample.get("device")), {})
+        if node.get("emitter_control") == "off":
+            notes.append(
+                "Every frame was dark, and this camera's IR emitter is switched off. "
+                "Turn it on with: sudo iris emitter setup"
+            )
+        else:
+            notes.append(
+                "Every frame was dark: the IR emitter never turned on, and Iris has no "
+                "standard way to switch it on. A tool that tries vendor-specific "
+                "controls, such as linux-enable-ir-emitter, may help."
+            )
     elif emitter == "no-frames":
         notes.append("The camera opened but sent no frames.")
     return notes
@@ -363,6 +390,19 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     if not report.get("nodes"):
         lines.append("| none | | | | | |")
 
+    described = [n for n in report.get("nodes") or [] if n.get("extension_units") or n.get("emitter_control")]
+    if described:
+        lines += ["", "#### UVC controls", ""]
+        for node in described:
+            units = "; ".join(
+                f"unit {u['unit']} `{u['guid']}` controls {u['controls']}" for u in node.get("extension_units") or []
+            ) or "no extension units"
+            state = node.get("emitter_control")
+            lines.append(
+                f"- `{_value(node.get('path'))}`: {_value(units)}"
+                + (f" (emitter control: {_value(state)})" if state else "")
+            )
+
     sample = report.get("sample")
     lines += ["", "#### IR emitter sample", ""]
     if sample is None:
@@ -396,6 +436,7 @@ __all__ = [
     "classify_brightness",
     "collect_report",
     "describe_nodes",
+    "emitter_state",
     "frame_sizes",
     "render_markdown",
     "sample_emitter",

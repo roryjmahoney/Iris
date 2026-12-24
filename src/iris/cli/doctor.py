@@ -701,8 +701,8 @@ def check_camera(cfg: Mapping[str, Any], timeout: float) -> list[Check]:
             hint=(
                 "the infrared emitter is not firing, or the threshold is too "
                 f"high: sudo {PROG} config set camera.min_frame_brightness "
-                f"{max(1.0, brightest / 2):.0f}. Many laptops need the emitter "
-                "enabled first (e.g. linux-enable-ir-emitter); if that does not "
+                f"{max(1.0, brightest / 2):.0f}. Many laptops leave the emitter off "
+                f"until asked: try  sudo {PROG} emitter setup ; if that does not "
                 f"help, run  {PROG} hardware-report  and open a hardware issue"
             ),
         )

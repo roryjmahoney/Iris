@@ -47,6 +47,7 @@ _DESCRIPTIONS: dict[str, str] = {
     "camera.height": "capture height in pixels",
     "camera.ir_mode": "request GREY 8-bit and drop dark strobe frames",
     "camera.min_frame_brightness": "mean brightness below which a frame is 'dark'",
+    "camera.enable_emitter": "switch the infrared light on when the camera opens",
     "recognition.threshold": "minimum cosine similarity for a match",
     "recognition.detect_score": "minimum YuNet detection confidence",
     "recognition.model_dir": "directory holding the YuNet and SFace ONNX files",

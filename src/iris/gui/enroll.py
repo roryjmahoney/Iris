@@ -440,6 +440,7 @@ class EnrollPage(Adw.NavigationPage):
             # fallback to the color camera would otherwise ask it for GREY.
             ir_mode=camera.is_ir,
             min_brightness=float(camera_cfg.get("min_frame_brightness", 20.0)),
+            config=cfg,
             on_frame=self._on_preview_frame,
             on_error=self._on_preview_error,
             on_stopped=self._on_preview_stopped,

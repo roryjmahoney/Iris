@@ -146,6 +146,7 @@ iris-settings                         # graphical setup and settings
 sudo iris enroll glasses              # add another appearance
 sudo iris list                        # labels, dates, and sample counts
 sudo iris test                        # exercise the real authentication path
+sudo iris emitter setup               # turn on an IR light that stays dark
 iris cameras --all                    # inspect capture and metadata nodes
 iris hardware-report                  # camera details for a GitHub hardware issue
 iris doctor                           # installation and hardware diagnostics

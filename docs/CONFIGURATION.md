@@ -39,6 +39,7 @@ sudo systemctl restart irisd
 | `height` | integer | `360` | 1–8192 | Requested capture height |
 | `ir_mode` | boolean | `true` | — | Request GREY capture and discard dark strobe frames |
 | `min_frame_brightness` | float | `20.0` | 0–255 | Mean brightness below which an IR frame is discarded |
+| `enable_emitter` | boolean | `false` | — | Switch the IR light on each time the camera opens. Set by [`iris emitter setup`](HARDWARE.md#turn-on-an-ir-light-that-stays-dark) |
 
 ### `[recognition]`
 
