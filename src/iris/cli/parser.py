@@ -13,6 +13,7 @@ from iris.cli.cameras import cmd_cameras
 from iris.cli.config_cmd import cmd_config, cmd_config_set_all
 from iris.cli.constants import ENROLL_TIMEOUT, PROG
 from iris.cli.doctor import cmd_doctor
+from iris.cli.emitter import cmd_emitter
 from iris.cli.faces import cmd_clear, cmd_enroll, cmd_list, cmd_remove
 from iris.cli.hardware import cmd_hardware_report
 from iris.cli.status import cmd_keyring, cmd_status
@@ -25,6 +26,7 @@ examples:
   sudo {PROG} list                       show what is enrolled
   sudo {PROG} test                       run one real authentication, timed
   {PROG} cameras                         list the video devices
+  sudo {PROG} emitter setup              turn on an infrared light that stays dark
   {PROG} hardware-report                 describe this laptop's camera for a bug report
   {PROG} config                          print the whole configuration
   sudo {PROG} config set recognition.threshold 0.5
@@ -141,6 +143,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cameras.add_argument("--json", action="store_true", help="machine-readable output")
     cameras.set_defaults(func=cmd_cameras)
+
+    emitter = subparsers.add_parser(
+        "emitter", help="turn the infrared light on, if it stays dark",
+        description=(
+            "Many laptops leave the infrared light off until software asks for it. "
+            "'setup' asks using the standard control Windows Hello cameras declare, "
+            "checks that the picture really gets brighter, and undoes the change if "
+            "it does not. 'off' stops Iris asking. With no action, print the state."
+        ),
+    )
+    emitter.add_argument("action", nargs="?", choices=("status", "setup", "off"), default="status")
+    emitter.set_defaults(func=cmd_emitter)
 
     report = subparsers.add_parser(
         "hardware-report", help="describe the camera hardware for a GitHub issue",

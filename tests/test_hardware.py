@@ -209,6 +209,20 @@ class ReportTests(_HardwareCase):
         report = hardware.collect_report({"camera": {}}, capture_seconds=1.0)
         self.assertTrue(any("linux-enable-ir-emitter" in v for v in report["verdict"]))
 
+    def test_switched_off_emitter_points_at_setup(self) -> None:
+        _FakeCamera.levels = [1.0] * 10
+        unit = hardware.emitter_mod.ExtensionUnit(4, hardware.emitter_mod._MS_XU_GUID, 0x20)
+        with (
+            mock.patch.object(hardware, "emitter_state", return_value="off"),
+            mock.patch.object(hardware.emitter_mod, "extension_units", return_value=[unit]),
+        ):
+            report = hardware.collect_report({"camera": {"device": "auto"}}, capture_seconds=1.0)
+        self.assertTrue(any("sudo iris emitter setup" in v for v in report["verdict"]))
+        self.assertIn(
+            "- `/dev/video2`: unit 4 `0f3f95dc-2632-4c4e-92c9-a04782f43bc8` controls 0x20 (emitter control: off)",
+            hardware.render_markdown(report),
+        )
+
     def test_markdown(self) -> None:
         report = hardware.collect_report({"camera": {"device": "auto"}}, capture_seconds=1.0)
         report["system"]["product_name"] = "Model | with pipe"

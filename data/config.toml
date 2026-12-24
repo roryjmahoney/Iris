@@ -29,6 +29,10 @@ height = 360
 ir_mode = true
 min_frame_brightness = 20.0
 
+# Ask the camera to switch its IR light on each time it opens. Some laptops need this;
+# `sudo iris emitter setup` finds out safely and sets it for you.
+enable_emitter = false
+
 [recognition]
 # Cosine similarity required to call it a match. Upstream SFace default is 0.363.
 # Measured on this hardware, genuine same-person pairs scored min 0.621 / p5 0.738,

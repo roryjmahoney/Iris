@@ -1059,6 +1059,8 @@ class PreviewWorker:
                 self._height,
                 min_brightness=self._min_brightness,
                 ir_mode=self._ir_mode,
+                enable_emitter=self._ir_mode
+                and bool(self._config.get("camera", {}).get("enable_emitter", False)),
             ) as camera:
                 while not self._stop.is_set():
                     for frame in camera.raw_frames(_PREVIEW_CHUNK_SECONDS):

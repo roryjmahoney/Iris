@@ -21,7 +21,8 @@ Hardware facts verified on the target machine (Ubuntu 26.04, GNOME 50.1, Wayland
     CONFIG_PATH = "/etc/iris/config.toml"
     DEFAULTS = {
       "camera":      {"device":"/dev/video2","width":640,"height":360,
-                      "ir_mode":True,"min_frame_brightness":20.0},
+                      "ir_mode":True,"min_frame_brightness":20.0,
+                      "enable_emitter":False},
       "recognition": {"threshold":0.363,"detect_score":0.7,
                       "model_dir":"/usr/share/iris/models",
                       "required_matches":3,"max_frames":120},
@@ -36,7 +37,8 @@ Read with `tomllib`. Writing: hand-rolled flat emitter (schema is 2 levels, str/
     list_cameras() -> list[dict]   # {"path","name","is_ir","is_metadata","formats":[str]}
                                    # MUST exclude metadata nodes from is_ir/usable results
     class Camera:
-        def __init__(self, device, width, height, min_brightness=20.0, ir_mode=True)
+        def __init__(self, device, width, height, min_brightness=20.0, ir_mode=True,
+                     enable_emitter=False)
         def __enter__/__exit__                      # releases VideoCapture
         def frames(self, timeout) -> Iterator[np.ndarray]
             # yields ONLY illuminated 2-D uint8 grayscale frames (mean >= min_brightness

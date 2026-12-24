@@ -44,6 +44,8 @@ from typing import Any, Final, Iterator
 import cv2
 import numpy as np
 
+from .emitter import EmitterControl, EmitterError
+
 _LOG = logging.getLogger("iris.camera")
 
 _SYSFS_ROOT: Final[str] = "/sys/class/video4linux"
@@ -347,12 +349,14 @@ class Camera:
         height: int,
         min_brightness: float = 20.0,
         ir_mode: bool = True,
+        enable_emitter: bool = False,
     ) -> None:
         self.device = device
         self.width = int(width)
         self.height = int(height)
         self.min_brightness = float(min_brightness)
         self.ir_mode = bool(ir_mode)
+        self.enable_emitter = bool(enable_emitter)
 
         self._cap: cv2.VideoCapture | None = None
         self._last_mean: float | None = None
@@ -371,6 +375,7 @@ class Camera:
             height=camera_cfg.get("height", 360),
             min_brightness=camera_cfg.get("min_frame_brightness", 20.0),
             ir_mode=camera_cfg.get("ir_mode", True),
+            enable_emitter=camera_cfg.get("enable_emitter", False),
         )
 
     # -- lifecycle ---------------------------------------------------------
@@ -417,16 +422,38 @@ class Camera:
                     f"pick a capture node (see list_cameras())"
                 )
 
-        cap = self._open_capture()
+        # Held until capture is set up: with no handle open the camera may
+        # suspend in between and forget the setting.
+        emitter = self._turn_on_emitter(path) if self.enable_emitter and path else None
         try:
-            self._configure(cap)
-        except Exception:
-            cap.release()
-            raise
+            cap = self._open_capture()
+            try:
+                self._configure(cap)
+            except Exception:
+                cap.release()
+                raise
+        finally:
+            if emitter is not None:
+                emitter.close()
         self._cap = cap
         self._last_mean = None
         self._lit_frames = 0
         self._dark_frames = 0
+
+    def _turn_on_emitter(self, path: str) -> EmitterControl | None:
+        """Ask for infrared light, returning the open control.
+
+        Never fatal: without light the attempt fails as "no face" and falls
+        through to the password, which is no worse than not having tried.
+        """
+        control: EmitterControl | None = None
+        try:
+            control = EmitterControl(path)
+            if control.enable():
+                _LOG.debug("%s: infrared emitter enabled", path)
+        except EmitterError as exc:
+            _LOG.warning("cannot enable the infrared emitter: %s", exc)
+        return control
 
     def _open_capture(self) -> cv2.VideoCapture:
         """Open the device with the V4L2 backend, by path then by index."""

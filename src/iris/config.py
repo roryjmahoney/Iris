@@ -44,6 +44,7 @@ DEFAULTS: Final[dict[str, dict[str, Any]]] = {
         "height": 360,
         "ir_mode": True,
         "min_frame_brightness": 20.0,
+        "enable_emitter": False,
     },
     "recognition": {
         "threshold": 0.363,
