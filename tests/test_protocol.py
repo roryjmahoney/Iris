@@ -139,7 +139,7 @@ class FramingTests(unittest.TestCase):
         # The reader refuses before consuming the chunk that would cross the
         # cap, so it never holds more than MAX_MESSAGE_BYTES of the line.
         leftover = b""
-        while sender.is_alive() or not leftover.endswith(b"\n"):
+        while not leftover.endswith(b"\n"):
             leftover += self.b.recv(MAX_MESSAGE_BYTES * 2)
         sender.join()
         self.assertGreater(len(leftover), 0)
